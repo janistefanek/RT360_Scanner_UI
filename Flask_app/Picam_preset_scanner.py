@@ -1,8 +1,9 @@
 import os
+import io
 import time
 import glob
 import piexif
-import importlib 
+import importlib
 from PIL import Image
 from pathlib import Path
 from datetime import datetime
@@ -160,27 +161,71 @@ def take_picture():
         write_exif_metadata(path, C_rotation, metadata)
         print(f"Camera {idx} picture saved: {path} with EXIF rotation {C_rotation}")
 
-# === Snimanje slika u oba formata ===     
-def capture_both_formats(current_folder_path):
+# Zadnja snimljena slika po kameri (JPEG bytes) za pregled tijekom skeniranja
+last_preview = {0: None, 1: None}
+
+# === Digitalni zoom (centrirani crop + povecanje na izvornu velicinu) ===
+def _zoom_pil(img, zoom):
+    w, h = img.size
+    zw, zh = int(w / zoom), int(h / zoom)
+    x1, y1 = (w - zw) // 2, (h - zh) // 2
+    return img.crop((x1, y1, x1 + zw, y1 + zh)).resize((w, h))
+
+# === Sprema umanjeni, ispravno rotirani thumbnail za live pregled u skenu ===
+def _store_preview(idx, img, rotation):
+    thumb = img.copy()
+    thumb.thumbnail((640, 640))
+    if rotation == 90:
+        thumb = thumb.rotate(-90, expand=True)
+    elif rotation == 180:
+        thumb = thumb.rotate(180, expand=True)
+    elif rotation == 270:
+        thumb = thumb.rotate(90, expand=True)
+    buf = io.BytesIO()
+    thumb.save(buf, format="JPEG", quality=80)
+    last_preview[idx] = buf.getvalue()
+
+# === Snimanje slika u oba formata ===
+def capture_both_formats(current_folder_path, zoom_levels=None):
     for idx, cam in enumerate(cams):
         print(f"\n[Picam {idx}] Capture starting...")
+        zoom = 1.0
+        if zoom_levels:
+            try:
+                zoom = float(zoom_levels[idx])
+            except (IndexError, TypeError, ValueError):
+                zoom = 1.0
+        # Make sure the camera is not still running from a previous use
+        # (e.g. live preview) before reconfiguring it for the still capture.
+        try:
+            cam.stop()
+        except Exception:
+            pass
         apply_camera_settings(cam)
         capture_config = cam.create_still_configuration(raw={}, display=None, buffer_count=2)
         cam.start()
-        time.sleep(1)
-        request = cam.capture_request()
-        path_base = pic_name(idx, current_folder_path)
-        jpg_path = f"{path_base}.jpg"
-        dng_path = f"{path_base}.dng"
-        if SAVE_JPG:
-            request.save("main", jpg_path)
-            print(f"DONE: camera {idx} -> {jpg_path}")
-        if SAVE_DNG:
-            request.save_dng(dng_path)
-            print(f"DONE: camera {idx} -> {dng_path}")
-        metadata = request.get_metadata()
-        request.release()
-        cam.stop()
+        try:
+            time.sleep(1)
+            request = cam.capture_request()
+            path_base = pic_name(idx, current_folder_path)
+            jpg_path = f"{path_base}.jpg"
+            dng_path = f"{path_base}.dng"
+            # Full-res main stream -> PIL, pa primijeni isti zoom kao na previewu
+            main_img = Image.fromarray(request.make_array("main"))
+            if zoom > 1.0:
+                main_img = _zoom_pil(main_img, zoom)
+            if SAVE_JPG:
+                main_img.save(jpg_path, quality=95)
+                print(f"DONE: camera {idx} -> {jpg_path}")
+            if SAVE_DNG:
+                # RAW je uvijek puni senzor (digitalni zoom se ne primjenjuje na DNG)
+                request.save_dng(dng_path)
+                print(f"DONE: camera {idx} -> {dng_path}")
+            metadata = request.get_metadata()
+            _store_preview(idx, main_img, C_rotation)
+            request.release()
+        finally:
+            cam.stop()
         if SAVE_JPG:
             write_exif_metadata(jpg_path, C_rotation, metadata)
         

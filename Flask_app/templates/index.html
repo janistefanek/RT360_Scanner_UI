@@ -1,85 +1,693 @@
-<!DOCTYPE html>
-<html>
-<head>
+<!doctype html>
+<html lang="hr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>RT360 Scanner</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <style>
+      :root {
+        --bg: #f5f5f7;
+        --card: #ffffff;
+        --ink: #1d1d1f;
+        --muted: #6e6e73;
+        --border: rgba(0, 0, 0, 0.09);
+        --blue: #0071e3;
+        --blue-d: #0077ed;
+        --green: #34c759;
+        --red: #ff3b30;
+        --orange: #ff9f0a;
+        --shadow: 0 2px 20px rgba(0, 0, 0, 0.07);
+        --radius: 18px;
+        --radius-s: 10px;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+        min-height: 100vh;
+      }
+
+      /* ── Top bar ── */
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        background: rgba(245, 245, 247, 0.88);
+        backdrop-filter: saturate(180%) blur(20px);
+        -webkit-backdrop-filter: saturate(180%) blur(20px);
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 52px;
+        padding: 0 20px;
+      }
+      .app-title {
+        font-size: 1.05rem;
+        font-weight: 600;
+        letter-spacing: -0.2px;
+      }
+      .topbar-btn {
+        position: absolute;
+        right: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: none;
+        border: none;
+        cursor: pointer;
+        color: var(--blue);
+        text-decoration: none;
+        transition: background 0.15s;
+      }
+      .topbar-btn:hover {
+        background: rgba(0, 113, 227, 0.08);
+      }
+
+      /* ── Dashboard grid ── */
+      .dashboard {
+        display: grid;
+        grid-template-columns: 1fr 1fr 320px;
+        gap: 18px;
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 22px 18px 48px;
+        align-items: start;
+      }
+
+      /* ── Card ── */
+      .card {
+        background: var(--card);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+
+      /* ── Camera card ── */
+      .cam-label {
+        padding: 13px 15px 8px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+
+      .preview-wrap {
+        position: relative;
+        width: 100%;
+        background: #111;
+        aspect-ratio: 4/3;
+        cursor: pointer;
+        overflow: hidden;
+      }
+      .cam-feed {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        display: none;
+      }
+      .cam-feed.visible {
+        display: block;
+      }
+
+      .preview-overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+      }
+      .preview-overlay.hidden {
+        display: none;
+      }
+      .preview-icon {
+        width: 46px;
+        height: 46px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1.5px solid rgba(255, 255, 255, 0.2);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .preview-hint {
+        color: rgba(255, 255, 255, 0.55);
+        font-size: 0.78rem;
+        font-weight: 500;
+      }
+
+      /* ── Camera controls ── */
+      .cam-controls {
+        padding: 12px 15px 15px;
+      }
+
+      .ctrl-row {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin-bottom: 10px;
+      }
+      .ctrl-label {
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        min-width: 34px;
+      }
+      input[type="range"].focus-slider {
+        flex: 1;
+        accent-color: var(--blue);
+        cursor: pointer;
+      }
+      .btn-af {
+        padding: 5px 11px;
+        background: var(--blue);
+        color: white;
+        border: none;
+        border-radius: 6px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        cursor: pointer;
+        font-family: inherit;
+        flex-shrink: 0;
+        letter-spacing: 0.2px;
+      }
+      .btn-af:hover {
+        background: var(--blue-d);
+      }
+      .btn-af:active {
+        transform: scale(0.95);
+      }
+
+      .zoom-row {
+        display: flex;
+        gap: 7px;
+      }
+      .btn-zoom {
+        flex: 1;
+        padding: 8px 4px;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-s);
+        font-size: 0.82rem;
+        font-weight: 500;
+        color: var(--ink);
+        cursor: pointer;
+        font-family: inherit;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        transition: background 0.1s;
+      }
+      .btn-zoom:hover {
+        background: #e8e8ed;
+      }
+      .btn-zoom:active {
+        background: #dcdce2;
+      }
+
+      .ic {
+        width: 14px;
+        height: 14px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex-shrink: 0;
+      }
+
+      /* ── Control card ── */
+      .control-inner {
+        padding: 18px;
+      }
+
+      .section-label {
+        font-size: 0.7rem;
+        font-weight: 700;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        margin-bottom: 9px;
+      }
+
+      .folder-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 11px 13px;
+        background: var(--bg);
+        border-radius: var(--radius-s);
+        margin-bottom: 18px;
+      }
+      .folder-name {
+        font-size: 0.92rem;
+        font-weight: 600;
+        color: var(--ink);
+      }
+      .btn-new-folder {
+        font-size: 0.76rem;
+        font-weight: 600;
+        color: var(--blue);
+        background: none;
+        border: none;
+        cursor: pointer;
+        font-family: inherit;
+      }
+      .btn-new-folder:hover {
+        text-decoration: underline;
+      }
+
+      .divider {
+        height: 1px;
+        background: var(--border);
+        margin: 0 0 18px;
+      }
+
+      /* Scan action buttons */
+      .btn-group {
+        display: flex;
+        gap: 7px;
+        margin-bottom: 18px;
+      }
+      .btn-action {
+        flex: 1;
+        padding: 10px 4px;
+        border: none;
+        border-radius: var(--radius-s);
+        font-size: 0.83rem;
+        font-weight: 600;
+        cursor: pointer;
+        font-family: inherit;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        transition:
+          opacity 0.15s,
+          transform 0.1s;
+      }
+      .btn-action:disabled {
+        opacity: 0.3;
+        cursor: not-allowed;
+      }
+      .btn-action:not(:disabled):active {
+        transform: scale(0.96);
+      }
+
+      .btn-start {
+        background: var(--blue);
+        color: white;
+      }
+      .btn-start:not(:disabled):hover {
+        background: var(--blue-d);
+      }
+      .btn-pause {
+        background: var(--orange);
+        color: white;
+      }
+      .btn-pause:not(:disabled):hover {
+        background: #f09000;
+      }
+      .btn-stop {
+        background: var(--red);
+        color: white;
+      }
+      .btn-stop:not(:disabled):hover {
+        background: #e8352a;
+      }
+
+      /* Progress */
+      .progress-meta {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin-bottom: 7px;
+      }
+      .progress-status {
+        font-size: 0.82rem;
+        color: var(--muted);
+      }
+      .progress-pct {
+        font-size: 0.82rem;
+        font-weight: 700;
+        color: var(--ink);
+      }
+      .progress-track {
+        height: 5px;
+        background: rgba(0, 0, 0, 0.07);
+        border-radius: 999px;
+        overflow: hidden;
+      }
+      .progress-fill {
+        height: 100%;
+        width: 0%;
+        border-radius: 999px;
+        background: var(--blue);
+        transition: width 0.5s ease;
+      }
+      .progress-fill.paused {
+        background: var(--orange);
+      }
+
+      /* Download */
+      .download-section {
+        display: none;
+      }
+      .download-section.visible {
+        display: block;
+      }
+      .btn-download {
+        width: 100%;
+        padding: 12px;
+        background: var(--bg);
+        border: 1.5px solid var(--blue);
+        border-radius: var(--radius-s);
+        font-size: 0.88rem;
+        font-weight: 600;
+        color: var(--blue);
+        cursor: pointer;
+        font-family: inherit;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        transition: background 0.1s;
+      }
+      .btn-download:hover {
+        background: rgba(0, 113, 227, 0.06);
+      }
+
+      /* Responsive */
+      @media (max-width: 1020px) {
+        .dashboard {
+          grid-template-columns: 1fr 1fr;
+        }
+        .card:last-child {
+          grid-column: 1 / -1;
+        }
+      }
+      @media (max-width: 620px) {
+        .dashboard {
+          grid-template-columns: 1fr;
+        }
+        .card:last-child {
+          grid-column: auto;
+        }
+      }
     </style>
-</head>
-<body>
+  </head>
+  <body>
+    <nav class="topbar">
+      <span class="app-title">RT360 Scanner</span>
+      <a href="{{ url_for('settings') }}" class="topbar-btn" title="Postavke">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="12" cy="12" r="3" />
+          <path
+            d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 0 1-4 0v-.1A1.6 1.6 0 0 0 6.8 19.4l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 2.9 13.9H3a2 2 0 0 1 0-4h.1A1.6 1.6 0 0 0 4.6 6.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 10.1 2.9V3a2 2 0 0 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7H21a2 2 0 0 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"
+          />
+        </svg>
+      </a>
+    </nav>
 
-    <div class="main-container">
-        <!-- Kamera 0 -->
-        <div class="camera-container">
-            <div class="camera-title">KAMERA 0</div>
-            <div class="video-feed">
-                {% if preview_active %}
-					<img src="{{ url_for('video_feed', cam_id=0) }}">
-				{% else %}
-					<img src="{{ url_for('static', filename='no_signal.png') }}">
-				{% endif %}
+    <div class="dashboard">
+      <!-- ── Kamera 1 ── -->
+      <div class="card">
+        <div class="cam-label">Kamera 1</div>
+        <div class="preview-wrap" onclick="togglePreview()">
+          <img class="cam-feed" id="feed-0" alt="" />
+          <div class="preview-overlay" id="overlay-0">
+            <div class="preview-icon">
+              <svg
+                viewBox="0 0 24 24"
+                width="20"
+                height="20"
+                fill="none"
+                stroke="rgba(255,255,255,0.75)"
+                stroke-width="1.6"
+              >
+                <path d="M23 7l-7 5 7 5V7z" />
+                <rect x="1" y="5" width="15" height="14" rx="2" />
+              </svg>
             </div>
-            <div class="controls">
-                <form action="{{ url_for('zoom', cam_id=0, action='in') }}"><button>Zoom In</button></form>
-                <form action="{{ url_for('zoom', cam_id=0, action='out') }}"><button>Zoom Out</button></form>
-                <form action="{{ url_for('zoom', cam_id=0, action='reset') }}"><button>Reset Zoom</button></form>
-            </div>
-            <!-- Fokus kontrole -->
-			<div class="focus-controls">
-				<button onclick="triggerAutofocus(0)">Autofokus</button>
-				<input type="range" min="{{ FOCUS_MIN }}" max="{{ FOCUS_MAX }}" step="{{ FOCUS_STEP }}" 
-                    value="{{ focus_values[0] }}" class="focus-slider" id="slider-0" 
-                    oninput="updateFocus(0, this.value)">
-				<span id="focus-value-0">{{ focus_values[0] }}</span>
-			</div>
+            <span class="preview-hint">Klikni za pregled</span>
+          </div>
         </div>
+        <div class="cam-controls">
+          <div class="ctrl-row">
+            <span class="ctrl-label">Fokus</span>
+            <input
+              type="range"
+              class="focus-slider"
+              id="slider-0"
+              min="{{ FOCUS_MIN }}"
+              max="{{ FOCUS_MAX }}"
+              step="{{ FOCUS_STEP }}"
+              value="{{ focus_values[0] }}"
+              oninput="updateFocus(0, this.value)"
+            />
+            <button class="btn-af" onclick="triggerAutofocus(0)">AF</button>
+          </div>
+          <div class="zoom-row">
+            <button class="btn-zoom" onclick="zoomCam(0, 'out')">
+              <svg viewBox="0 0 24 24" class="ic">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M21 21l-4-4M8 11h6" />
+              </svg>
+              Zoom −
+            </button>
+            <button class="btn-zoom" onclick="zoomCam(0, 'reset')">
+              <svg viewBox="0 0 24 24" class="ic">
+                <path d="M3 12a9 9 0 1 0 3-6.7M3 4v4h4" />
+              </svg>
+              1×
+            </button>
+            <button class="btn-zoom" onclick="zoomCam(0, 'in')">
+              <svg viewBox="0 0 24 24" class="ic">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M21 21l-4-4M11 8v6M8 11h6" />
+              </svg>
+              Zoom +
+            </button>
+          </div>
+        </div>
+      </div>
 
-        <!-- Kamera 1 -->
-        <div class="camera-container">
-            <div class="camera-title">KAMERA 1</div>
-            <div class="video-feed">
-				{% if preview_active %}
-					<img src="{{ url_for('video_feed', cam_id=1) }}">
-				{% else %}
-					<img src="{{ url_for('static', filename='no_signal.png') }}">
-				{% endif %}
+      <!-- ── Kamera 2 ── -->
+      <div class="card">
+        <div class="cam-label">Kamera 2</div>
+        <div class="preview-wrap" onclick="togglePreview()">
+          <img class="cam-feed" id="feed-1" alt="" />
+          <div class="preview-overlay" id="overlay-1">
+            <div class="preview-icon">
+              <svg
+                viewBox="0 0 24 24"
+                width="20"
+                height="20"
+                fill="none"
+                stroke="rgba(255,255,255,0.75)"
+                stroke-width="1.6"
+              >
+                <path d="M23 7l-7 5 7 5V7z" />
+                <rect x="1" y="5" width="15" height="14" rx="2" />
+              </svg>
             </div>
-            <div class="controls">
-                <form action="{{ url_for('zoom', cam_id=1, action='in') }}"><button>Zoom In</button></form>
-                <form action="{{ url_for('zoom', cam_id=1, action='out') }}"><button>Zoom Out</button></form>
-                <form action="{{ url_for('zoom', cam_id=1, action='reset') }}"><button>Reset Zoom</button></form>
-            </div>
-                 <!-- Fokus kontrole -->
-			<div class="focus-controls">
-				<button onclick="triggerAutofocus(1)">Autofokus</button>
-				<input type="range" min="{{ FOCUS_MIN }}" max="{{ FOCUS_MAX }}" 
-                    step="{{ FOCUS_STEP }}" value="{{ focus_values[1] }}" class="focus-slider" id="slider-1" 
-                    oninput="updateFocus(1, this.value)">
-				<span id="focus-value-1">{{ focus_values[1] }}</span>
-			</div>   
+            <span class="preview-hint">Klikni za pregled</span>
+          </div>
         </div>
+        <div class="cam-controls">
+          <div class="ctrl-row">
+            <span class="ctrl-label">Fokus</span>
+            <input
+              type="range"
+              class="focus-slider"
+              id="slider-1"
+              min="{{ FOCUS_MIN }}"
+              max="{{ FOCUS_MAX }}"
+              step="{{ FOCUS_STEP }}"
+              value="{{ focus_values[1] }}"
+              oninput="updateFocus(1, this.value)"
+            />
+            <button class="btn-af" onclick="triggerAutofocus(1)">AF</button>
+          </div>
+          <div class="zoom-row">
+            <button class="btn-zoom" onclick="zoomCam(1, 'out')">
+              <svg viewBox="0 0 24 24" class="ic">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M21 21l-4-4M8 11h6" />
+              </svg>
+              Zoom −
+            </button>
+            <button class="btn-zoom" onclick="zoomCam(1, 'reset')">
+              <svg viewBox="0 0 24 24" class="ic">
+                <path d="M3 12a9 9 0 1 0 3-6.7M3 4v4h4" />
+              </svg>
+              1×
+            </button>
+            <button class="btn-zoom" onclick="zoomCam(1, 'in')">
+              <svg viewBox="0 0 24 24" class="ic">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M21 21l-4-4M11 8v6M8 11h6" />
+              </svg>
+              Zoom +
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Upravljanje ── -->
+      <div class="card">
+        <div class="control-inner">
+          <div class="section-label">Aktivni folder</div>
+          <div class="folder-row">
+            <span class="folder-name" id="folderName">{{ active_folder }}</span>
+            <button class="btn-new-folder" onclick="newFolder()">
+              Novi folder
+            </button>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="section-label">Skeniranje</div>
+          <div class="btn-group">
+            <button
+              id="btnStart"
+              class="btn-action btn-start"
+              onclick="startScan()"
+            >
+              <svg viewBox="0 0 24 24" class="ic">
+                <polygon
+                  points="5,3 19,12 5,21"
+                  fill="currentColor"
+                  stroke="none"
+                />
+              </svg>
+              Pokreni
+            </button>
+            <button
+              id="btnPause"
+              class="btn-action btn-pause"
+              onclick="togglePause()"
+              disabled
+            >
+              <svg viewBox="0 0 24 24" class="ic">
+                <rect
+                  x="6"
+                  y="4"
+                  width="4"
+                  height="16"
+                  fill="currentColor"
+                  stroke="none"
+                />
+                <rect
+                  x="14"
+                  y="4"
+                  width="4"
+                  height="16"
+                  fill="currentColor"
+                  stroke="none"
+                />
+              </svg>
+              Pauza
+            </button>
+            <button
+              id="btnStop"
+              class="btn-action btn-stop"
+              onclick="stopScan()"
+              disabled
+            >
+              <svg viewBox="0 0 24 24" class="ic">
+                <rect
+                  x="4"
+                  y="4"
+                  width="16"
+                  height="16"
+                  rx="2"
+                  fill="currentColor"
+                  stroke="none"
+                />
+              </svg>
+              Stop
+            </button>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="section-label">Napredak</div>
+          <div class="progress-meta">
+            <span class="progress-status" id="progressStatus"
+              >Čekanje na pokretanje</span
+            >
+            <span class="progress-pct" id="progressPct"></span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+
+          <div
+            class="divider"
+            id="downloadDivider"
+            style="display: none; margin-top: 18px"
+          ></div>
+
+          <div
+            class="download-section {% if scan_complete %}visible{% endif %}"
+            id="downloadSection"
+          >
+            <div class="section-label">Preuzimanje</div>
+            <button class="btn-download" onclick="downloadZip()">
+              <svg
+                viewBox="0 0 24 24"
+                class="ic"
+                style="width: 16px; height: 16px"
+              >
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              Preuzmi slike (.zip)
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
 
-    <!-- Globalni gumbi -->
-    <div class="global-controls">
-		<div class="progress-container" id="scanProgressBarContainer">
-			<div class="progress-bar" id="scanProgressBar">0%</div>
-		</div>
-		<p class="progress-text" id="scanProgressText"></p>
-        <form action="{{ url_for('start_preview') }}" style="display:inline-block;"><button onclick="hideBackground()">Start Preview</button></form>
-        <form action="{{ url_for('stop_preview') }}" style="display:inline-block;"><button onclick="showBackground()">Stop Preview</button></form>
-        <form action="{{ url_for('take_picture_route') }}" style="display:inline-block;"><button>&#128247;Take Picture</button></form>
-        <form action="{{ url_for('new_folder') }}" method="get" style="display:inline-block;"><button>&#128193 Novi folder</button></form>
-        <form action="{{ url_for('start_scan') }}" method="get" style="display:inline-block;"><button>&#128247; Start 360 Scan</button></form>
-		<form action="{{ url_for('cancel_scan') }}" method="get" style="display:inline-block;"><button>&#10060; Cancel Scan</button></form>
-		<form action="{{ url_for('settings') }}" style="display:inline-block;"><button>⚙️ Postavke</button></form>
-        <p><strong>Aktivni folder:</strong> <span style="font-size: 1.5em;">{{ active_folder }}</span></p>
+    <script src="{{ url_for('static', filename='script.js') }}?v=4"></script>
 
-    </div>
-    
-    <script src="{{ url_for('static', filename='script.js') }}"></script>
-	<script>
-    </script>    
-
-</body>
+    <script>
+      // Show download divider if download section is already visible on load
+      if (
+        document
+          .getElementById("downloadSection")
+          ?.classList.contains("visible")
+      ) {
+        document.getElementById("downloadDivider").style.display = "block";
+      }
+    </script>
+  </body>
 </html>

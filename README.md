@@ -1,26 +1,101 @@
-#RT360 raspberry pi scanner
-RT360 je 3D scanner koristi Raspberry pi s dvije V3 Pi kamere, s 28BJY-48 i 3d print nova verzija starog RT360, 
+# RT360 Scanner
 
-Skener je napravljem s glavnom funkcijom fotogramtrije, Flask app upravlja preko serijske komunikacije između Raspberry pi i Arduina.
-Sam arduino ima 6 programa za ručno fotografiranje ili snimanje, to je kao nadogradnja za buduće korištenje zajedno sa trigerom za vanjski fotoaparat.
+RT360 je sustav za 360° fotografsko skeniranje predmeta izrađen na bazi Raspberry Pi 5 s dvije Pi kamere V3 i Arduino upravljanim koračnim motorom. Aplikacija je napisana u Pythonu (Flask) i dostupna je putem web sučelja u lokalnoj mreži.
 
-Program br 6 namjenjen je za fotogrametriju i po defaultu je prvi izabran prilikom paljenja arduina. Pomiče stol za otprilike 5° i fotografira 72 puta za jedan kruga,
-te pojedinačno treba za svako slikanje stiskati start (to je namjenjeno za slikanje dna predmeta). Postoje 3 tipke Start Stop i Program, ne treba obajšnjavati što koja radi.
+## Hardver
 
-RPI 5 ima instaliran Wormbook OS i ima genue remote preko htmla tako da je jednostavno se spojiti na Raspberry Pi.
-Rpi softwer napravljen je u pythonu/flsku.
-Sučelje je dosta jednostavno napravljeno za upravljanje skenerom, Start Stop tipke, novi folder, pojedinačno fotografiranje (za dno predmeta), pokretanje live feeda i zaustavljanje,
-autofocus i starnica za pomoć gdje je sve objašnjeno.
+- **Raspberry Pi 5** — glavni računalni modul
+- **2× Raspberry Pi Camera Module 3** (IMX708) — s autofokusom, klize po nosaču
+- **Arduino** s koračnim motorom **28BYJ-48** i drajverom **ULN2003** — rotira platformu
+- **3D printani nosač** — nadogradnja originalnog RT360 dizajna
 
-RT360 ima 2 pi camere V3 sa auto focusom.
+## Spajanje na skener
 
-picamera2 [dokumentacija](https://datasheets.raspberrypi.com/camera/picamera2-manual.pdf)
+### 1. Provjera IP adrese u lokalnoj mreži
 
-[CAD model](https://cad.onshape.com/documents/63ecde2190418fba67f2fb9b/w/8bdd8ba014811db917c3541b/e/cbe620df5bb5ad7eb854756c)
+```bash
+arp -a
+```
 
-[Foto tent](https://vi.aliexpress.com/item/1005003505429319.html?spm=a2g0o.detail.pcDetailTopMoreOtherSeller.3.49e64n2j4n2js5&gps-id=pcDetailTopMoreOtherSeller&scm=1007.40000.327270.0&scm_id=1007.40000.327270.0&scm-url=1007.40000.327270.0&pvid=6ccd668d-0e58-4e03-be44-67a425d32d8d&_t=gps-id:pcDetailTopMoreOtherSeller,scm-url:1007.40000.327270.0,pvid:6ccd668d-0e58-4e03-be44-67a425d32d8d,tpp_buckets:668%232846%238116%232002&pdp_npi=4%40dis%21EUR%2160.44%2135.06%21%21%2160.44%2135.06%21%40211b876717273869961245081e9477%2112000036979653322%21rec%21HR%212778110335%21XZ&utparam-url=scene%3ApcDetailTopMoreOtherSeller%7Cquery_from%3A)
+Skener se pojavljuje kao uređaj s MAC adresom `2c:cf:67:5a:d8:b7` na adresi na primjer `192.168.0.108`.
 
-RT360 trebao je imati 4 kamere ali zbog praktičnoti i opcije da RPI 5 ima dva BUS conektora za kamere, napravljen je s 2 kamere koje kližu po nosaču.
-Novija verzija (ako bude) neće imati Arduino jer RPI može samostalno upravljati stepper motorom što bi pojednostavnilo izvedbu i upravljanje.
-[Rpi 4 kamera shied](https://www.arducam.com/multi-camera-adapter-module-raspberry-pi/)
+### 2. SSH pristup
 
+```bash
+ssh RT360@192.168.0.108
+```
+
+- **Korisnik:** `RT360`
+- **Lozinka:** `raspberry5`
+- **Port:** 22 (zadani)
+
+### 3. Web sučelje
+
+Otvori u pregledniku na bilo kojem uređaju u istoj mreži:
+
+```
+http://192.168.0.108:5001/
+```
+
+## Pokretanje aplikacije
+
+Aplikacija se nalazi na putanji `/home/RT360/RT360_scaner/`.
+
+### Provjera radi li već aplikacija
+
+```bash
+ps aux | grep python
+```
+
+Ako je pokrenuta, vidjet ćeš redak sličan ovome:
+
+```
+RT360  904  3.0  3.2  ...  /usr/bin/python3 /home/RT360/RT360_scaner/app_RT360.py
+```
+
+### Pokretanje
+
+```bash
+cd /home/RT360/RT360_scaner
+python3 app_RT360.py
+```
+
+### Zaustavljanje
+
+```bash
+pkill -f app_RT360.py
+```
+
+ili ubij konkretan proces po PID-u:
+
+```bash
+kill npr.904
+```
+
+## Softver
+
+- **Backend:** Python 3, Flask, Picamera2, OpenCV, pyserial
+- **Frontend:** HTML/CSS/JavaScript (Apple-stil sučelje)
+- **OS:** Raspberry Pi OS (Bookworm)
+- **Serijska komunikacija:** Arduino na `/dev/ttyACM0`, 115200 baud
+
+## Arduino programi
+
+Arduino ima 6 programa odabranih fizičkom tipkom, označenih bojom RGB LED-ice:
+
+| Program | Boja       | Opis                                         |
+| ------- | ---------- | -------------------------------------------- |
+| 1       | Zelena     | Puni okret bez zaustavljanja                 |
+| 2       | Crvena     | Kontinuirana vrtnja                          |
+| 3       | Plava      | Koraci od 90°                                |
+| 4       | Ljubičasta | Koraci od 45°                                |
+| 5       | Tirkizna   | Koraci od 30°                                |
+| 6       | Roze       | Koraci od 5.625° — namijenjeno za skeniranje |
+
+Program 6 je zadano odabran pri paljenju i koristi se za automatsko skeniranje putem web aplikacije (64 koraka = 360°).
+
+## Poveznice
+
+- [Picamera2 dokumentacija](https://datasheets.raspberrypi.com/camera/picamera2-manual.pdf)
+- [CAD model nosača](https://cad.onshape.com/documents/63ecde2190418fba67f2fb9b/w/8bdd8ba014811db917c3541b/e/cbe620df5bb5ad7eb854756c)
+- [Foto šator (AliExpress)](https://vi.aliexpress.com/item/1005003505429319.html)
